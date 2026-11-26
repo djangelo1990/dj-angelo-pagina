@@ -1,0 +1,177 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'djangelo19@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTrack(data) {
+      return data.keys().hasAll([
+          'id',
+          'trackNumber',
+          'orderIndex',
+          'title',
+          'originalAudioFilename',
+          'originalCoverFilename',
+          'coverUrl',
+          'storageProvider',
+          'firebaseAudioPath',
+          'durationSeconds',
+          'fileSizeBytes',
+          'isActive',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'trackNumber',
+          'orderIndex',
+          'title',
+          'originalAudioFilename',
+          'originalCoverFilename',
+          'coverUrl',
+          'storageProvider',
+          'firebaseAudioPath',
+          'durationSeconds',
+          'fileSizeBytes',
+          'isActive',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.trackNumber is number && data.trackNumber >= 1 && data.trackNumber <= 100000 &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 1000000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.originalAudioFilename is string && data.originalAudioFilename.size() >= 1 && data.originalAudioFilename.size() <= 255 &&
+        data.originalCoverFilename is string && data.originalCoverFilename.size() <= 255 &&
+        data.coverUrl is string && data.coverUrl.size() <= 1024 &&
+        data.storageProvider in ['server', 'firebase'] &&
+        data.firebaseAudioPath is string && data.firebaseAudioPath.size() <= 512 &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 524288000 &&
+        data.isActive is bool &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection validation document
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Admin registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Public catalog & Admin management for tracks
+    match /tracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(trackId) &&
+        isValidTrack(incoming()) &&
+        incoming().id == trackId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(trackId) &&
+        isValidTrack(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'trackNumber',
+          'orderIndex',
+          'title',
+          'originalAudioFilename',
+          'originalCoverFilename',
+          'coverUrl',
+          'storageProvider',
+          'firebaseAudioPath',
+          'durationSeconds',
+          'fileSizeBytes',
+          'isActive',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(trackId);
+    }
+
+    function isValidCatalogSettings(data) {
+      return data.keys().hasAll([
+          'globalCoverUrl',
+          'globalCoverFilename',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'globalCoverUrl',
+          'globalCoverFilename',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.globalCoverUrl is string && data.globalCoverUrl.size() <= 1024 &&
+        data.globalCoverFilename is string && data.globalCoverFilename.size() <= 255 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Publicly readable catalog settings (unique global cover), admin-only write
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'catalog';
+      allow list: if false;
+      allow create: if isAdmin() &&
+        settingId == 'catalog' &&
+        isValidCatalogSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        settingId == 'catalog' &&
+        isValidCatalogSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'globalCoverUrl',
+          'globalCoverFilename',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && settingId == 'catalog';
+    }
+  }
+}

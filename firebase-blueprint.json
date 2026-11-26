@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "Track": {
+      "title": "Track",
+      "description": "Enganchado musical del catálogo de DJ Angelo",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador único del enganchado"
+        },
+        "trackNumber": {
+          "type": "number",
+          "description": "Número visible del enganchado"
+        },
+        "orderIndex": {
+          "type": "number",
+          "description": "Índice de ordenamiento en el catálogo"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Nombre del enganchado"
+        },
+        "originalAudioFilename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Nombre original exacto del archivo MP3 subido"
+        },
+        "originalCoverFilename": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 255,
+          "description": "Nombre original exacto de la portada subida"
+        },
+        "coverUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024,
+          "description": "Ruta segura de la portada para mostrar en el catálogo"
+        },
+        "storageProvider": {
+          "type": "string",
+          "enum": ["server", "firebase"],
+          "description": "Proveedor de almacenamiento utilizado"
+        },
+        "firebaseAudioPath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Ruta en Firebase Storage cuando está disponible"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duración total del audio en segundos"
+        },
+        "fileSizeBytes": {
+          "type": "number",
+          "description": "Tamaño del archivo MP3 en bytes"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indica si el enganchado está visible y disponible en el catálogo público"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del administrador que publicó el enganchado"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización (serverTimestamp)"
+        }
+      },
+      "required": [
+        "id",
+        "trackNumber",
+        "orderIndex",
+        "title",
+        "originalAudioFilename",
+        "originalCoverFilename",
+        "coverUrl",
+        "storageProvider",
+        "firebaseAudioPath",
+        "durationSeconds",
+        "fileSizeBytes",
+        "isActive",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registro de administrador autorizado",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "CatalogSettings": {
+      "title": "CatalogSettings",
+      "description": "Configuración global del catálogo (carátula única para todos los enganchados)",
+      "type": "object",
+      "properties": {
+        "globalCoverUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024
+        },
+        "globalCoverFilename": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 255
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["globalCoverUrl", "globalCoverFilename", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Catálogo de enganchados musicales. Lectura pública únicamente para enganchados activos (isActive == true); administración total restringida al administrador verificado."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Lista de administradores autorizados."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CatalogSettings" },
+      "description": "Configuración general del catálogo incluyendo la carátula única."
+    }
+  }
+}

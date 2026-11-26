@@ -1,0 +1,6 @@
+{
+  "name": "DJ ANGELO – CATÁLOGO MUSICAL",
+  "description": "Catálogo exclusivo de enganchados musicales de DJ Angelo (Tucumán) con reproducción controlada por escucha única y panel de administración privado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
